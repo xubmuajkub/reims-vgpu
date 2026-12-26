@@ -904,7 +904,8 @@ impl Radio {
     /// ieee80211_teardown_sdata", `ieee80211_do_stop`, read up to Linux 7.4), and a computer that is set to
     /// stop at a warning stops. For one that is down nothing is added, and what there was is done while the
     /// group owner goes. With another program busy with the card, deleting the listener at once brought the
-    /// warning 11 times of 300 around a search's end, and this 0 times of 300 (simulated cards, 7.3.1).
+    /// warning 11 times of 300 around a search's end (simulated cards, 7.3.1), and this 0 times of 300 (half
+    /// of them on 7.3.1, and half this service on 7.3.8).
     pub fn end(mut self) -> Vec<u32> {
         if self.wifi.stop(self.owner).is_err() {
             while let Ok(true) = self.forget_one() {}
