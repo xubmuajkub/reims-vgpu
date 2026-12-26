@@ -895,15 +895,24 @@ impl Radio {
     /// Takes the link off the card. The group owner stops first: its channel is the host's again with
     /// that, which may be joining a network, and the kernel has the card forget all of its nodes at
     /// once. With a node goes what still waits for it, which a card else goes on sending for seconds,
-    /// so they go one by one where the kernel doesn't stop it. Then both interfaces are deleted, the
-    /// listener first. The kernel does so too as `wifi` goes. It gives the numbers of those of which nobody
-    /// said that they are gone.
+    /// so they go one by one where the kernel doesn't stop it. Then both interfaces are deleted. The kernel
+    /// does so too as `wifi` goes. It gives the numbers of those of which nobody said that they are gone.
+    ///
+    /// The listener goes down before that, and is deleted last. As a search of the host's ends, the kernel
+    /// has something to do for each interface that is up, and forgets to call it off for a listener that is
+    /// deleted meanwhile: it warns of that in its log ("WARNING: net/mac80211/iface.c ... at
+    /// ieee80211_teardown_sdata", `ieee80211_do_stop`, read up to Linux 7.4), and a computer that is set to
+    /// stop at a warning stops. For one that is down nothing is added, and what there was is done while the
+    /// group owner goes. With another program busy with the card, deleting the listener at once brought the
+    /// warning 11 times of 300 around a search's end, and this 0 times of 300 (simulated cards, 7.3.1).
     pub fn end(mut self) -> Vec<u32> {
         if self.wifi.stop(self.owner).is_err() {
             while let Ok(true) = self.forget_one() {}
         }
+        // One that doesn't is deleted all the same.
+        let _ = self.wifi.lower(self.listener);
         let mut left = Vec::new();
-        for index in [self.listener, self.owner] {
+        for index in [self.owner, self.listener] {
             if let Err(e) = self.wifi.delete(index)
                 && e.raw_os_error() != Some(libc::ENODEV)
             {
@@ -944,6 +953,29 @@ mod tests {
     use crate::card::LISTENER;
     use crate::pace::Turn;
     use crate::radiotap;
+
+    /// Whatever the kernel says to each step. A listener that is up as it is deleted can have work waiting,
+    /// of which the kernel then warns.
+    #[test]
+    fn the_listener_is_down_before_it_is_deleted_last() {
+        const STOP_AP: u8 = 16;
+        const DEL_INTERFACE: u8 = 8;
+        for takes in [true, false] {
+            let own = Address([2, 0, 0, 0, 0, 1]);
+            let mut radio = Radio::made_up(own, Address([2, 0, 0, 0, 0, 2]));
+            radio.known.clear();
+            let given = radio.given();
+            radio.wifi.takes = takes;
+            let (owner, listener) = (radio.owner, radio.listener);
+            let left = radio.end();
+            assert_eq!(
+                given.try_iter().collect::<Vec<_>>(),
+                [STOP_AP, kernel::LOWERS, DEL_INTERFACE, DEL_INTERFACE]
+            );
+            let last = if takes { vec![] } else { vec![owner, listener] };
+            assert_eq!(left, last);
+        }
+    }
 
     #[test]
     fn the_card_has_few_frames_for_a_node_and_fewer_for_a_slow_one() {

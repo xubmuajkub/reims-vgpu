@@ -3952,7 +3952,7 @@ mod tests {
     fn a_card_is_the_host_s_again_only_once_the_kernel_lists_none_of_the_link_s_own() {
         let (mut service, _ends, _kernel) = beside_a_good_card();
         service.give_back("its VM left the link");
-        assert_eq!(service.leaving, [2, 1]);
+        assert_eq!(service.leaving, [1, 2]);
         for (listed, gone) in [
             (there(), false),
             (vec![there().remove(0)], false),

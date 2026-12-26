@@ -154,6 +154,10 @@ pub struct Wifi {
     pub takes: bool,
 }
 
+/// For tests: what [`Wifi::given`] is told of an interface that goes down, which is no command of nl80211's.
+#[cfg(test)]
+pub const LOWERS: u8 = 0;
+
 /// For tests: what is done as the kernel is asked for the interfaces, and its answer.
 #[cfg(test)]
 pub type Answers = Box<dyn FnOnce() -> io::Result<Vec<Interface>> + Send>;
@@ -630,6 +634,28 @@ impl Wifi {
     pub fn delete(&mut self, index: u32) -> io::Result<()> {
         let a = Attributes::default().number(attribute::IFINDEX, index);
         self.ask(command::DEL_INTERFACE, 0, &a).map(drop)
+    }
+
+    /// Has the interface numbered `index` go down. It stays until it is deleted.
+    ///
+    /// # Errors
+    /// The kernel's.
+    pub fn lower(&mut self, index: u32) -> io::Result<()> {
+        #[cfg(test)]
+        {
+            if let Some(given) = &mut self.given {
+                given(LOWERS);
+            }
+            if self.takes {
+                return Ok(());
+            }
+        }
+        let mut link = vec![0; 4];
+        link.extend(index.to_ne_bytes());
+        link.extend(0_u32.to_ne_bytes());
+        link.extend(UP.to_ne_bytes());
+        let mut route = Socket::new(libc::NETLINK_ROUTE)?;
+        route.ask(CHANGE_LINK, 0, &link).map(drop)
     }
 }
 

@@ -745,6 +745,7 @@ mod tests {
         // Both interfaces are made with one command, and stopped and deleted with two.
         const MAKES: u8 = 7;
         const DELETES: u8 = 8;
+        const LOWERS: u8 = crate::kernel::LOWERS;
         const STARTS: u8 = 15;
         const STOPS: u8 = 16;
         const KNOWS: u8 = 19;
@@ -754,8 +755,8 @@ mod tests {
             (0, &[DELETES][..]),
             (1, &[25, 25, 2, STOPS, DELETES]),
             (4, &[STOPS, DELETES]),
-            (5, &[STOPS, DELETES, DELETES]),
-            (6, &[STOPS, DELETES, DELETES]),
+            (5, &[STOPS, LOWERS, DELETES, DELETES]),
+            (6, &[STOPS, LOWERS, DELETES, DELETES]),
         ] {
             let (mut watch, kernel) = watch(7);
             watch.own.clear();

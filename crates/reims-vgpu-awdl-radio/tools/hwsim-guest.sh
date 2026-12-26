@@ -312,6 +312,17 @@ roams() {
   systemctl stop "awdl$N0.socket" "awdl$N0.service"; rm -f /run/awdl/* "$KEPT"
 }
 
+ends() { # case 29: a VM leaves the link as a search of the computer's ends, beside a program that keeps the card's lock busy, a little earlier or later each time
+  rh "case 29: the link ends as a search does"; cards 2 1; nmcli device set "$W0" managed no; ip link set "$W0" up; service "$N0"; asks > /dev/null; dmesg -C
+  local n=${ROUNDS:-150} k all=0
+  while :; do iw phy "$P0" interface add x0 type managed && iw dev x0 del; sleep 0.002; done 2> /dev/null & local L=$!
+  for k in $(seq 1 "$n"); do
+    hold "$N0"; iw dev "$W0" scan trigger freq 2412 2> /dev/null; sleep "$(awk "BEGIN{print 0.06 * $k / $n}")"; kill -9 "$H"; wait "$H" 2> /dev/null
+    for _ in $(seq 1 100); do ip -o link | grep -q "rvg-awdlmon$N0" || break; sleep 0.05; done; dmesg | grep -q 'WARNING.*teardown_sdata' && all=$((all + 1)) && dmesg -C
+  done
+  kill "$L"; wait "$L" 2> /dev/null; is "case 29: the kernel had nothing to warn of as the interfaces went ($all times of $n)" [ "$all" = 0 ]; journalctl -u "awdl$N0" -o cat | grep -c 'alone again' | sed 's/^/RH   links that ended: /'
+}
+
 rh "guest up: $(uname -r), $(systemctl --version | head -1), NetworkManager $(systemctl is-active NetworkManager)"
 ip link add cable type dummy && ip link set cable up && ip address add 198.51.100.2/24 dev cable && ip route add default via 198.51.100.1
 mkdir -p /var/lib/private; mount -t tmpfs -o mode=700 tmpfs /var/lib/private # the machine's own is root's, which the guest's root can't read
@@ -319,6 +330,7 @@ iw reg set US; mkdir -p /run/awdl; chmod 755 /run/awdl /rvg; chmod 755 /rvg/reim
 nmcli --wait 5 connection add save no type wifi con-name mine autoconnect no ssid rvg-made-up wifi-sec.key-mgmt wpa-psk wifi-sec.psk made-up-word \
   ipv4.method manual ipv4.addresses 192.0.2.2/29 ipv4.never-default yes ipv6.method disabled > /dev/null
 if [ -e just-guard ]; then guard; finish; exit; fi
+if [ -e just-ends ]; then ends; finish; exit; fi
 if [ -e just-joins ] || [ -e just-joined ]; then joins; finish; exit; fi
 if [ -e just-unshown ]; then unshown; finish; exit; fi
 if [ -e just-roams ]; then roams; finish; exit; fi
